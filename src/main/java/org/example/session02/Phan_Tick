@@ -1,18 +1,19 @@
+HTTP Status Codes là ngôn ngữ giao tiếp tiêu chuẩn giữa Server và Client. Việc sử dụng đúng status code giúp:
 
-HTTP POST:
-Mục đích chính là tạo mới một tài nguyên (Create).
-Không có tính idempotent (không lặp lại được). Nghĩa là nếu bạn gọi cùng một request POST nhiều lần, hệ thống có thể tạo ra nhiều bản ghi (duplicate data).
-Thường không cần biết trước ID của tài nguyên, server sẽ tự sinh ID và trả về.
+Xác định rõ ràng kết quả xử lý yêu cầu (thành công, lỗi client, lỗi server…).
+Cho phép Client xử lý lỗi một cách tự động, logic và chuyên nghiệp (ví dụ: 404 → hiển thị “Không tìm thấy sản phẩm”, 201 → refresh danh sách…).
+Tăng tính bảo trì, debug dễ dàng và tuân thủ nguyên tắc RESTful.
+Hỗ trợ monitoring, logging và các công cụ API Gateway sau này.
 
-HTTP PUT:
-Mục đích chính là cập nhật một tài nguyên đã tồn tại hoặc tạo mới nếu tài nguyên đó chưa tồn tại (thường dùng để thay thế toàn bộ tài nguyên).
-Có tính idempotent. Dù bạn gọi PUT nhiều lần với cùng dữ liệu, kết quả cũng chỉ là một (không tạo duplicate).
-Thường yêu cầu chỉ rõ ID của tài nguyên trong URL (ví dụ: PUT /api/customers/{id}).
+Ảnh hưởng khi trả về null thay vì ResponseEntity với HttpStatus.NOT_FOUND:
 
-2.
-Trong mã nguồn hiện tại, chỉ sử dụng một endpoint @PostMapping cho cả hai chức năng (createOrUpdateCustomer):
+Spring Boot mặc định trả về HTTP 200 OK kèm body là null hoặc {} → Client không phân biệt được đây là lỗi hay dữ liệu rỗng.
+Client phải kiểm tra body thủ công (kiểm tra null, empty…) → dễ gây ra bug, code lộn xộn và kém hiệu quả.
+Vi phạm quy tắc RESTful (Resource Not Found phải là 404).
+Khó áp dụng Global Exception Handler và xử lý lỗi thống nhất toàn hệ thống.
 
-Logic bên trong dựa vào việc kiểm tra customer.getId() để quyết định tạo mới hay cập nhật.
-Khi client gửi request cập nhật nhưng ID không tồn tại (hoặc do lỗi truyền dữ liệu, race condition, hoặc gọi nhanh), code sẽ rơi vào nhánh else và thực hiện customers.add(customer) → tạo mới bản ghi thay vì báo lỗi.
-Vì POST không idempotent, việc người dùng bấm cập nhật nhiều lần (hoặc retry request) rất dễ sinh ra nhiều bản ghi trùng lặp.
-Điều này vi phạm quy tắc nghiệp vụ: “Cập nhật phải chỉ chỉnh sửa bản ghi hiện có, không tạo bản ghi mới”.
+Tại sao cần Jackson Dataformat XML cho Content Negotiation?
+Content Negotiation cho phép Client chọn định dạng dữ liệu thông qua header Accept. Jackson Dataformat XML (jackson-dataformat-xml) cho phép Spring Boot tự động chuyển đổi đối tượng Java sang XML khi Client yêu cầu Accept: application/xml. Điều này rất quan trọng để hỗ trợ tích hợp với:
+
+Các hệ thống legacy (hệ thống cũ) thường chỉ hỗ trợ XML.
+Đa dạng đối tác và ứng dụng bên thứ ba.
