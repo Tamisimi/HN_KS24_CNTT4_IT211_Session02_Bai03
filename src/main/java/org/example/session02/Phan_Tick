@@ -1,0 +1,14 @@
+Nguyên nhân gốc rễ khiến các ứng dụng client không thể nhận và phân tích dữ liệu từ Web Service getHotProducts:
+Mặc dù trong phương thức đã tạo được List<Product> và thêm các đối tượng sản phẩm vào danh sách, nhưng phương thức lại trả về kiểu dữ liệu String và sử dụng lệnh:
+Javareturn products.toString();
+Khi gọi toString() trên một List object, Java sẽ trả về một chuỗi dạng như sau:
+[com.example.Product@1a2b3c4d, com.example.Product@5e6f7g8h]
+Đây không phải là chuỗi JSON hợp lệ.
+Các ứng dụng client (Frontend, Mobile) thường mong đợi response phải là JSON để có thể parse bằng JSON.parse() (JavaScript), Gson, Jackson, Retrofit… nên khi nhận được chuỗi toString() thông thường, chúng không thể phân tích cú pháp được. Thậm chí một số trường hợp client còn nhận HTML error page nếu có exception xảy ra.
+Tóm tắt nguyên nhân chính:
+
+Không trả về kiểu List<Product> hoặc object Java trực tiếp.
+Ép trả về String nên Spring Boot không kích hoạt cơ chế tự động chuyển đổi (Serialization) từ Object sang JSON bởi Jackson HttpMessageConverter.
+Sử dụng toString() thay vì JSON serializer.
+
+Đây là lỗi logic phổ biến khi mới làm việc với REST API trong Spring Boot.
