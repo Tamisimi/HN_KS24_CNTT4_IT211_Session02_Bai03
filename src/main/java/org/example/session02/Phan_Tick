@@ -1,14 +1,18 @@
-Nguyên nhân gốc rễ khiến các ứng dụng client không thể nhận và phân tích dữ liệu từ Web Service getHotProducts:
-Mặc dù trong phương thức đã tạo được List<Product> và thêm các đối tượng sản phẩm vào danh sách, nhưng phương thức lại trả về kiểu dữ liệu String và sử dụng lệnh:
-Javareturn products.toString();
-Khi gọi toString() trên một List object, Java sẽ trả về một chuỗi dạng như sau:
-[com.example.Product@1a2b3c4d, com.example.Product@5e6f7g8h]
-Đây không phải là chuỗi JSON hợp lệ.
-Các ứng dụng client (Frontend, Mobile) thường mong đợi response phải là JSON để có thể parse bằng JSON.parse() (JavaScript), Gson, Jackson, Retrofit… nên khi nhận được chuỗi toString() thông thường, chúng không thể phân tích cú pháp được. Thậm chí một số trường hợp client còn nhận HTML error page nếu có exception xảy ra.
-Tóm tắt nguyên nhân chính:
 
-Không trả về kiểu List<Product> hoặc object Java trực tiếp.
-Ép trả về String nên Spring Boot không kích hoạt cơ chế tự động chuyển đổi (Serialization) từ Object sang JSON bởi Jackson HttpMessageConverter.
-Sử dụng toString() thay vì JSON serializer.
+HTTP POST:
+Mục đích chính là tạo mới một tài nguyên (Create).
+Không có tính idempotent (không lặp lại được). Nghĩa là nếu bạn gọi cùng một request POST nhiều lần, hệ thống có thể tạo ra nhiều bản ghi (duplicate data).
+Thường không cần biết trước ID của tài nguyên, server sẽ tự sinh ID và trả về.
 
-Đây là lỗi logic phổ biến khi mới làm việc với REST API trong Spring Boot.
+HTTP PUT:
+Mục đích chính là cập nhật một tài nguyên đã tồn tại hoặc tạo mới nếu tài nguyên đó chưa tồn tại (thường dùng để thay thế toàn bộ tài nguyên).
+Có tính idempotent. Dù bạn gọi PUT nhiều lần với cùng dữ liệu, kết quả cũng chỉ là một (không tạo duplicate).
+Thường yêu cầu chỉ rõ ID của tài nguyên trong URL (ví dụ: PUT /api/customers/{id}).
+
+2.
+Trong mã nguồn hiện tại, chỉ sử dụng một endpoint @PostMapping cho cả hai chức năng (createOrUpdateCustomer):
+
+Logic bên trong dựa vào việc kiểm tra customer.getId() để quyết định tạo mới hay cập nhật.
+Khi client gửi request cập nhật nhưng ID không tồn tại (hoặc do lỗi truyền dữ liệu, race condition, hoặc gọi nhanh), code sẽ rơi vào nhánh else và thực hiện customers.add(customer) → tạo mới bản ghi thay vì báo lỗi.
+Vì POST không idempotent, việc người dùng bấm cập nhật nhiều lần (hoặc retry request) rất dễ sinh ra nhiều bản ghi trùng lặp.
+Điều này vi phạm quy tắc nghiệp vụ: “Cập nhật phải chỉ chỉnh sửa bản ghi hiện có, không tạo bản ghi mới”.
